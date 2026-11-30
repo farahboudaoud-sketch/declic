@@ -86,9 +86,19 @@ function htmlBlocFixe(b, i) {
 
 const htmlPara = (b, i) => `<div ${attributsPara(b)} data-p="${i}">${phrasesDuBloc(b).map((ph) => `<span class="phrase">${htmlSegments(ph)}</span>`).join('')}</div>`;
 
+// Un passage qui pose problème s'affiche en texte simple au lieu de bloquer tout le cours.
+function sansPanne(fn, b, i) {
+  try {
+    return fn(b, i);
+  } catch (e) {
+    console.error('Déclic : passage affiché en texte simple', b, e);
+    return `<div class="para" data-p="${i}"><span class="phrase">${htmlMots(String(b?.texte || ''))}</span></div>`;
+  }
+}
+
 function rendreAdaptation() {
   const p = $('#panneau-adaptation');
-  p.innerHTML = doc.paragraphes.map((b, i) => htmlBlocFixe(b, i) ?? htmlPara(b, i)).join('')
+  p.innerHTML = doc.paragraphes.map((b, i) => sansPanne((x, k) => htmlBlocFixe(x, k) ?? htmlPara(x, k), b, i)).join('')
     || '<p class="vide">Ce document ne contient pas de texte.</p>';
 }
 
@@ -278,7 +288,7 @@ function rendreReformulation() {
   p.dataset.doc = doc.id;
   const deja = stockage.lireReformulations(doc.id);
   let numero = 0;
-  p.innerHTML = doc.paragraphes.map((b, i) => {
+  p.innerHTML = doc.paragraphes.map((b0, i0) => sansPanne((b, i) => {
     const fixe = htmlBlocFixe(b, i);
     if (fixe) return fixe;
     // Les lignes courtes (puces, phrases brèves) restent telles quelles, sans appel à l'IA.
@@ -289,7 +299,7 @@ function rendreReformulation() {
     return `<section class="bloc-reform${b.encadre ? ' encadre' : ''}" data-p="${i}"${b.niveau ? ` style="--retrait:${b.niveau}"` : ''}${aFaire ? ' data-a-faire="1"' : ''}>
       <div class="bloc-tete"><span>Paragraphe ${numero}</span><button type="button" class="lien" data-action="original" data-p="${i}">${icone('arrow-back-up')}Voir l’original</button></div>
       <div class="bloc-corps">${corps}</div></section>`;
-  }).join('');
+  }, b0, i0)).join('');
 
   // On ne reformule que les paragraphes qui approchent de l'écran, pour ne rien payer d'inutile.
   observateur?.disconnect();
@@ -1191,8 +1201,14 @@ if (recu) {
   history.replaceState({}, '', location.pathname);
   const paragraphes = recu.blocs.length ? recu.blocs : paragraphesDepuisTexte(recu.texte);
   const titre = recu.titre.replace(/\s+[|–—-]\s+[^|–—-]{1,30}$/u, '').trim();
-  if (paragraphes.length) ouvrirDocument(creerDocument(titre, paragraphes));
-  else {
+  if (paragraphes.length) {
+    ouvrirDocument(creerDocument(titre, paragraphes));
+    const lu = $('#panneau-adaptation').textContent.replace(/\s+/g, '').length;
+    if (lu < 20) {
+      const d = recu.diag ? Object.entries(recu.diag).map(([k, v]) => `${k} ${v}`).join(' · ') : 'aucun';
+      $('#panneau-adaptation').insertAdjacentHTML('afterbegin', `<div class="vide">${icone('alert-circle', 'ico-grand')}<p>Déclic a reçu ce cours mais n’arrive pas à en lire le texte.<br>Sélectionne le texte du cours (Ctrl + A), puis renvoie-le vers Déclic.</p><p class="diag">Diagnostic : ${paragraphes.length} blocs reçus · ${echapper(d)}</p></div>`);
+    }
+  } else {
     afficherAccueil();
     messageAccueil('Déclic n’a rien reçu à lire. Sélectionne le texte du cours, puis reclique sur le favori.', true);
   }

@@ -77,5 +77,9 @@ export function lireTexteRecu(fragment) {
     titre: typeof d.titre === 'string' ? d.titre.slice(0, 200) : '',
     blocs,
     texte: typeof d.texte === 'string' ? d.texte.slice(0, 500000) : '',
+    // Quelques chiffres sur la page lue, pour comprendre un cours mal reçu.
+    diag: d.diag && typeof d.diag === 'object'
+      ? Object.fromEntries(Object.entries(d.diag).filter(([, v]) => ['number', 'string'].includes(typeof v)).slice(0, 12).map(([k, v]) => [k.slice(0, 20), String(v).slice(0, 40)]))
+      : null,
   };
 }

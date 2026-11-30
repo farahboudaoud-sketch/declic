@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Envoyer vers Déclic",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Envoie le cours affiché vers Déclic, pour le lire plus facilement (texte aéré, aide sur les mots, PDF).",
   "icons": {
     "16": "icones/declic-16.png",

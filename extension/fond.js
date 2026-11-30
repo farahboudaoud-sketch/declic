@@ -19,7 +19,11 @@ async function envoyer(tab) {
   if (!tab?.id) return;
   let resultat;
   try {
-    [{ result: resultat }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: extraireCours });
+    // Le cours peut être affiché dans un cadre intégré : on lit chaque cadre accessible
+    // et on garde celui qui contient le plus de texte.
+    const resultats = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: extraireCours });
+    const poids = (r) => (r?.donnees ? JSON.stringify(r.donnees).length : 0);
+    resultat = resultats.map((x) => x.result).sort((a, b) => poids(b) - poids(a))[0];
   } catch {
     await prevenir(tab, 'Déclic ne peut pas lire cette page : ouvre ton cours, puis réessaie.');
     return;

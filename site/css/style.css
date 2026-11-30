@@ -207,6 +207,7 @@ body.syllabes-on .syl:nth-child(even) { color: var(--syl-b); }
 body[data-fond="sombre"] .code { background: rgba(255, 255, 255, 0.07); }
 .vide { font-family: var(--ui); font-size: 17px; line-height: 1.6; color: var(--texte-doux); text-align: center; padding: 1em 0; }
 .vide .btn { margin-top: 12px; }
+.vide .diag { font-size: 13px; opacity: 0.8; margin-top: 10px; }
 
 /* Mise en forme reprise du cours d'origine */
 .titre-1 { font-size: 1.5em; }

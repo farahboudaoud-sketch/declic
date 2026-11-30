@@ -19,6 +19,18 @@ export function extraireCours() {
   };
   const exclu = (el) => el.matches(EXCLUS) || !visible(el);
   const blocs = [];
+  let ombres = 0;
+  // Enfants affichés d'un élément : contenu des composants isolés (shadow DOM) et des emplacements (slot) compris.
+  const enfantsDe = (el) => {
+    if (el.shadowRoot) { ombres += 1; return [...el.shadowRoot.children]; }
+    if (el.tagName === 'SLOT') return el.assignedElements({ flatten: true });
+    return [...el.children];
+  };
+  const noeudsDe = (el) => {
+    if (el.shadowRoot) return [...el.shadowRoot.childNodes];
+    if (el.tagName === 'SLOT') return el.assignedNodes({ flatten: true });
+    return [...el.childNodes];
+  };
   const ajouter = (b) => {
     if (b.type === 'para' || b.type === 'titre') {
       b.segments = (b.segments || []).filter((s) => s.t);
@@ -55,11 +67,11 @@ export function extraireCours() {
       if (/^(I|EM)$/.test(n.tagName) || cs.fontStyle === 'italic') s.i = 1;
       if (/^(CODE|KBD|SAMP)$/.test(n.tagName)) s.c = 1;
       if (n.tagName === 'A' && n.getAttribute('href')) s.l = 1;
-      for (const k of n.childNodes) parcourir(k, s);
+      for (const k of noeudsDe(n)) parcourir(k, s);
     };
     // Le style du bloc lui-même (titre en gras…) ne compte pas : seulement ce qui change à l'intérieur.
     const base = getComputedStyle(racineBloc);
-    for (const k of racineBloc.childNodes) parcourir(k, {});
+    for (const k of noeudsDe(racineBloc)) parcourir(k, {});
     // Si tout le bloc est en gras parce que le bloc l'est, on n'en garde pas la trace.
     if (Number(base.fontWeight) >= 600) segs.forEach((x) => delete x.g);
     if (base.fontStyle === 'italic') segs.forEach((x) => delete x.i);
@@ -105,10 +117,10 @@ export function extraireCours() {
     return false;
   };
   const estBloc = (n) => n.nodeType === 1 && n.matches(BLOCS);
-  const aTexteDirect = (el) => [...el.childNodes].some((k) => (k.nodeType === 3 && k.nodeValue.trim()) || (k.nodeType === 1 && !estBloc(k) && !exclu(k) && k.textContent.trim()));
+  const aTexteDirect = (el) => noeudsDe(el).some((k) => (k.nodeType === 3 && k.nodeValue.trim()) || (k.nodeType === 1 && !estBloc(k) && !exclu(k) && k.textContent.trim()));
 
   const parcourir = (el) => {
-    for (const enfant of el.children) {
+    for (const enfant of enfantsDe(el)) {
       if (exclu(enfant)) continue;
       const tag = enfant.tagName;
       if (/^H[1-6]$/.test(tag)) {
@@ -147,21 +159,30 @@ export function extraireCours() {
   };
 
   const selection = String(window.getSelection ? window.getSelection() : '').trim();
-  const racine = document.querySelector('main, article, [role="main"]') || document.body;
+  let racine = document.querySelector('main, article, [role="main"]') || document.body;
+  let cadres = 0;
+  for (const f of document.querySelectorAll('iframe')) {
+    cadres += 1;
+    let d = null;
+    try { d = f.contentDocument; } catch { d = null; } // cadre d'un autre site : inaccessible
+    const corps = d && (d.querySelector('main, article, [role="main"]') || d.body);
+    if (corps && (corps.innerText || '').length > (racine.innerText || '').length) racine = corps;
+  }
   if (selection.length > 40) {
     return { donnees: { type: 'declic-texte', titre: document.title, blocs: [], texte: selection } };
   }
   parcourir(racine);
   const longueur = blocs.reduce((s, b) => s + (b.texte || '').length, 0);
   const affiche = propre(racine.innerText).trim();
+  const diag = { cadres, ombres, racine: racine.tagName, affiche: affiche.length, blocs: blocs.length, lu: longueur };
   if (longueur < affiche.length * 0.4 && affiche.length > 200) {
     // La page est construite d'une façon que Déclic ne reconnaît pas : on garde au moins tout le texte.
-    return { donnees: { type: 'declic-texte', titre: document.title, blocs: [], texte: String(racine.innerText || '') } };
+    return { donnees: { type: 'declic-texte', titre: document.title, blocs: [], texte: String(racine.innerText || ''), diag } };
   }
-  if (longueur < 40) {
+  if (longueur < 40 && affiche.length < 40) {
     return { erreur: 'Déclic ne trouve pas de texte sur cette page. Sélectionne le texte du cours, puis réessaie.' };
   }
-  const donnees = { type: 'declic-texte', version: 2, titre: document.title, blocs };
+  const donnees = { type: 'declic-texte', version: 2, titre: document.title, blocs, diag };
   if (JSON.stringify(donnees).length > 1500000) {
     return { erreur: 'Cette page est trop longue. Sélectionne une partie du texte, puis réessaie.' };
   }
