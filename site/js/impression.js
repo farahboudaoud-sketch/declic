@@ -1,5 +1,4 @@
-// « Télécharger en PDF » : le PDF est créé par la fenêtre d'impression du navigateur.
-// Le titre de la page devient le nom proposé pour le fichier.
+// Nom du fichier PDF téléchargé (sans l'extension).
 
 const INTERDITS = /[\\/:*?"<>|\u0000-\u001f]+/g;
 

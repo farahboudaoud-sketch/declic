@@ -301,7 +301,6 @@ async function reformulerBloc(bloc) {
       corps.innerHTML = htmlLignes(lignes);
       bloc.removeAttribute('data-a-faire');
       delete bloc.dataset.etat;
-      $('.original-impression', bloc)?.remove();
     }
   } catch (e) {
     if (e instanceof ia.ErreurCode) {
@@ -316,7 +315,7 @@ async function reformulerBloc(bloc) {
 }
 
 // ======================================================================
-// Télécharger en PDF (via la fenêtre d'impression du navigateur)
+// Télécharger en PDF (créé dans le navigateur, sans passer par l'impression)
 // ======================================================================
 
 let pdfEnCours = false;
@@ -371,7 +370,7 @@ async function reformulerTout(progres) {
 async function creerPdf(version) {
   pdfEnCours = true;
   $('#btn-pdf-creer').disabled = true;
-  if (version !== 'original') choisirOnglet(version);
+  if (version === 'reformulation') choisirOnglet('reformulation');
   if (version === 'reformulation') {
     etatPdf('Reformulation du texte…');
     const ok = await reformulerTout((fait, total) => etatPdf(`Reformulation du texte… ${fait} paragraphe${fait > 1 ? 's' : ''} sur ${total}`));
@@ -381,41 +380,84 @@ async function creerPdf(version) {
       pdfEnCours = false;
       return;
     }
-    // Paragraphes que l'IA n'a pas pu reformuler (quota du jour…) : le PDF garde le texte original.
-    for (const b of $$('#panneau-reformulation [data-a-faire]')) {
-      if ($('.original-impression', b)) continue;
-      const para = doc.paragraphes[Number(b.dataset.p)];
-      const phrases = decouperPhrases(para.texte).map((ph) => `<span class="phrase">${htmlMots(ph)}</span>`).join('');
-      b.insertAdjacentHTML('beforeend', `<div class="original-impression"><span class="note">Texte original (pas encore reformulé)</span>${phrases}</div>`);
-    }
+    // Les paragraphes que l'IA n'a pas pu reformuler (quota du jour…) gardent leur texte original.
   }
+  etatPdf('Création du PDF…');
+  await telechargerPdf(version);
   pdfEnCours = false;
   $('#dialogue-pdf').close();
-  imprimer(version);
 }
 
-function imprimer(version) {
+// Contenu du PDF, bloc par bloc, selon la version choisie.
+const segmentsReformules = (ligne) => ligne.split(/\*\*(.+?)\*\*/g).map((t, k) => ({ t, gras: k % 2 === 1 })).filter((x) => x.t);
+const phrasesSegments = (texte) => decouperPhrases(texte).map((ph) => [{ t: ph }]);
+
+function blocsPdf(version) {
+  const reform = version === 'reformulation' ? stockage.lireReformulations(doc.id) : {};
+  return doc.paragraphes.map((b, i) => {
+    if (b.type === 'titre' || b.type === 'code') return { type: b.type, texte: b.texte };
+    const puce = PUCE.test(b.texte);
+    if (version === 'original') return { type: 'para', puce, lignes: [[{ t: b.texte }]] };
+    if (version === 'reformulation' && b.texte.length >= 90) {
+      if (reform[i]?.length) return { type: 'para', lignes: reform[i].map(segmentsReformules) };
+      return { type: 'para', note: 'Texte original (pas encore reformulé)', lignes: phrasesSegments(b.texte) };
+    }
+    return { type: 'para', puce, lignes: phrasesSegments(b.texte) };
+  });
+}
+
+// pdf-lib et fontkit ne sont chargés qu'au premier PDF demandé.
+let bibliosPdf = null;
+function chargerScript(src) {
+  return new Promise((ok, ko) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = ok;
+    s.onerror = () => ko(new Error(`Chargement impossible : ${src}`));
+    document.head.append(s);
+  });
+}
+function chargerBibliosPdf() {
+  bibliosPdf ||= Promise.all([
+    chargerScript('vendor/pdf-lib/pdf-lib.min.js'),
+    chargerScript('vendor/pdf-lib/fontkit.umd.min.js'),
+    import('./export-pdf.js'),
+  ]).then(([, , module]) => module).catch((e) => { bibliosPdf = null; throw e; });
+  return bibliosPdf;
+}
+
+async function telechargerPdf(version) {
+  const { creerPdf, STYLE_ORIGINAL } = await chargerBibliosPdf();
+  const style = version === 'original' ? STYLE_ORIGINAL : {
+    police: reglages.police,
+    taille: reglages.taille * 0.75, // px à l'écran → points dans le PDF
+    interligne: reglages.interligne,
+    mots: reglages.mots,
+    lettres: reglages.lettres,
+    syllabes: reglages.syllabes,
+  };
   const premier = doc.paragraphes[0];
   const titreDejaLa = premier?.type === 'titre' && premier.texte.trim() === doc.titre.trim();
   const nomVersion = { original: 'Texte original', reformulation: 'Version reformulée' }[version] || 'Version aérée';
-  $('#entete-impression').innerHTML = `${titreDejaLa ? '' : `<h1>${echapper(doc.titre)}</h1>`}<p>${nomVersion} · Déclic</p>`;
-  document.body.classList.toggle('impression-original', version === 'original');
-  if (version === 'original') {
-    $('#panneau-original').innerHTML = doc.paragraphes.map((b) => {
-      if (b.type === 'titre') return `<h2>${echapper(b.texte)}</h2>`;
-      if (b.type === 'code') return `<pre>${echapper(b.texte)}</pre>`;
-      return `<p>${echapper(b.texte)}</p>`;
-    }).join('');
-  }
-  $$('.phrase.active, .phrase.lue').forEach((el) => el.classList.remove('active', 'lue'));
-  const titre = document.title;
-  document.title = titreFichierPdf(doc.titre, version);
-  window.addEventListener('afterprint', () => {
-    document.title = titre;
-    document.body.classList.remove('impression-original');
-  }, { once: true });
-  // On attend les polices de lecture, sinon le PDF pourrait sortir en police par défaut.
-  (document.fonts?.ready || Promise.resolve()).then(() => window.print());
+  const octets = await creerPdf({
+    PDFLib: window.PDFLib,
+    fontkit: window.fontkit,
+    syllabes,
+    decouperMots,
+    lireFichier: async (nom) => {
+      const r = await fetch(`fonts/pdf/${nom}.ttf`);
+      if (!r.ok) throw new Error(`Police introuvable : ${nom}`);
+      return new Uint8Array(await r.arrayBuffer());
+    },
+  }, { titre: titreDejaLa ? '' : doc.titre, sousTitre: `${nomVersion} · Déclic`, blocs: blocsPdf(version), style });
+  const url = URL.createObjectURL(new Blob([octets], { type: 'application/pdf' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${titreFichierPdf(doc.titre, version)}.pdf`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 function initPdf() {

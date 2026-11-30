@@ -1,0 +1,3 @@
+fontkit (@pdf-lib/fontkit 1.1.1) — licence MIT
+Copyright (c) 2014 Devon Govett et contributeurs.
+https://github.com/Hopding/fontkit

@@ -377,7 +377,6 @@ body[data-fond="sombre"] .bulle-attente span { background: #2F3C4D; }
 .choix-version input { width: 18px; height: 18px; accent-color: var(--bleu-800); }
 .choix-version label:has(input:disabled) { opacity: 0.5; cursor: default; }
 .choix-version .astuce { margin: 0 0 0 26px; }
-.entete-impression, .original-impression { display: none; }
 
 /* ---------- Petits écrans ---------- */
 @media (max-width: 640px) {
@@ -400,38 +399,11 @@ body[data-fond="sombre"] .bulle-attente span { background: #2F3C4D; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 
-/* ---------- PDF (impression) ----------
-   « Télécharger en PDF » passe par la fenêtre d'impression du navigateur :
-   le texte garde la police, la taille, les espacements et les syllabes en couleur,
-   sur fond blanc (lisible à l'écran comme sur papier). */
+/* ---------- Impression (Ctrl + P) : seulement le texte ---------- */
 @media print {
-  @page { margin: 16mm 15mm; }
   html, body, body.en-lecture { background: #fff !important; }
-  body[data-fond] {
-    --feuille: #fff; --texte: #1C2733; --texte-doux: #5C6670; --titre: var(--bleu-800); --syl-b: #B4400F;
-    -webkit-print-color-adjust: exact; print-color-adjust: exact;
-  }
-  .entete, .volet, .lecteur, .bulle, dialog, #vue-accueil, .chargement, .erreur-bloc, .bloc-tete, .feuille[hidden] { display: none !important; }
+  .entete, .volet, .lecteur, .bulle, dialog, #vue-accueil, .chargement, .bloc-tete { display: none !important; }
   .lecture { padding: 0; }
-  .feuille { max-width: none; margin: 0; padding: 0; border-radius: 0; background: none; }
-  .phrase, .mot, .mot.actif { background: none !important; color: inherit; }
-  .mot.actif .syl { color: unset !important; }
-  .titre { break-after: avoid; page-break-after: avoid; }
-  .phrase, .code { break-inside: avoid; page-break-inside: avoid; }
-  .code { white-space: pre-wrap; overflow: visible; }
-  .entete-impression {
-    display: block; font-family: var(--ui); color: var(--bleu-900);
-    border-bottom: 2px solid var(--ambre-200); padding-bottom: 8px; margin-bottom: 18px;
-  }
-  .entete-impression h1 { font-size: 22pt; line-height: 1.3; margin: 0 0 2px; }
-  .entete-impression p { font-size: 11pt; margin: 0; color: var(--bleu-600); }
-  .original-impression { display: block; }
-  /* Version originale : le texte tel quel, sans les réglages de lecture. */
-  body.impression-original .feuille { display: none !important; }
-  body.impression-original #panneau-original[hidden] { display: block !important; }
-  .feuille-originale { font-family: Arial, Helvetica, sans-serif; font-size: 11.5pt; line-height: 1.4; color: #000; }
-  .feuille-originale h2 { font-size: 14pt; margin: 1em 0 0.4em; break-after: avoid; }
-  .feuille-originale p { margin: 0 0 0.7em; }
-  .feuille-originale pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9.5pt; white-space: pre-wrap; background: #f3f3f3; padding: 0.6em 0.8em; border-radius: 4px; }
-  .original-impression .note { display: block; font-family: var(--ui); font-size: 10pt; color: var(--texte-doux); }
+  .feuille { max-width: none; margin: 0; padding: 0; background: none; }
+  .phrase, .mot { background: none !important; }
 }
