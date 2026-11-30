@@ -37,6 +37,8 @@ jobs:
             printf "export const API_URL = '%s';\n" "$API_URL" > site/js/config.js
           fi
           cat site/js/config.js
+      - name: Extension à télécharger
+        run: cd extension && zip -r ../site/declic-extension.zip . -x '.*'
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -55,13 +55,23 @@
 
       <section class="favori-bloc" aria-labelledby="titre-favori">
         <h2 id="titre-favori">Un cours sur un site où tu es connecté ?</h2>
-        <p>Glisse ce bouton dans ta barre de favoris :</p>
-        <a class="favori" id="lien-favori" href="#" draggable="true">💡 Envoyer vers Déclic</a>
+        <p>Installe l'extension <strong>Envoyer vers Déclic</strong> (Chrome ou Edge, sur ordinateur) : un clic sur l'ampoule, et le cours s'ouvre ici, avec sa mise en page.</p>
+        <a class="btn btn-principal" href="declic-extension.zip" download>
+          <svg class="ico" aria-hidden="true"><use href="img/icones.svg#file-download"></use></svg>Télécharger l'extension
+        </a>
         <ol>
-          <li>Ouvre ton cours comme d'habitude, en étant connecté.</li>
-          <li>Clique sur le favori « Envoyer vers Déclic » : le cours s'ouvre ici, aéré.</li>
+          <li>Décompresse le fichier téléchargé (clic droit → Extraire tout).</li>
+          <li>Dans la barre d'adresse, tape <code>chrome://extensions</code> (ou <code>edge://extensions</code>) et active le <strong>Mode développeur</strong>.</li>
+          <li>Clique sur <strong>Charger l'extension non empaquetée</strong> et choisis le dossier décompressé.</li>
+          <li>Clique sur l'icône en forme de pièce de puzzle, puis sur l'épingle à côté de « Envoyer vers Déclic » : l'ampoule reste à côté de la barre d'adresse.</li>
         </ol>
-        <p class="astuce">Tu avais déjà le favori sans l'ampoule ? Supprime-le et glisse celui-ci à la place. Tu ne vois pas la barre de favoris ? Ctrl + Maj + B (Cmd + Maj + B sur Mac). Pour n'envoyer qu'une partie du cours, sélectionne-la avant de cliquer. Fonctionne sur ordinateur.</p>
+        <p class="astuce">Ensuite, sur ton cours : clic sur l'ampoule, ou Alt + Maj + D, ou clic droit → « Envoyer vers Déclic ». Pour n'envoyer qu'une partie, sélectionne-la avant.</p>
+        <details class="autre-methode">
+          <summary>Sans extension : le favori à glisser</summary>
+          <p>Glisse ce bouton dans ta barre de favoris (Ctrl + Maj + B pour l'afficher), puis clique dessus sur la page de ton cours :</p>
+          <a class="favori" id="lien-favori" href="#" draggable="true">💡 Envoyer vers Déclic</a>
+          <p class="astuce">Le navigateur affiche un petit globe à côté de ce favori : c'est normal, il ne peut pas avoir d'icône.</p>
+        </details>
       </section>
 
       <p id="message-accueil" class="message" role="status" aria-live="polite"></p>

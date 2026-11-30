@@ -1,4 +1,4 @@
-import { decouperPhrases, decouperMots, paragraphesDepuisTexte, paragraphesDepuisMarkdown, empreinte } from './texte.js';
+import { decouperPhrases, decouperMots, phrasesAvecStyles, paragraphesDepuisTexte, paragraphesDepuisMarkdown, empreinte } from './texte.js';
 import { syllabes } from './syllabes.js';
 import * as stockage from './stockage.js';
 import * as ia from './ia.js';
@@ -37,15 +37,59 @@ function htmlLigneReformulee(ligne) {
 // Bloc de code : affiché tel quel, ni découpé, ni lu à voix haute, ni envoyé à l'IA.
 const htmlCode = (b, i) => `<pre class="code" data-p="${i}"><code>${echapper(b.texte)}</code></pre>`;
 
+// Morceaux mis en forme du cours d'origine (gras, italique, code, lien).
+// L'italique est rendu droit et souligné en pointillés : il est difficile à lire pour les personnes dyslexiques.
+function htmlSegments(segments) {
+  return segments.map((s) => {
+    let h = htmlMots(s.t);
+    if (s.c) h = `<code class="code-ligne">${h}</code>`;
+    if (s.i) h = `<em class="italique">${h}</em>`;
+    if (s.g) h = `<strong class="terme">${h}</strong>`;
+    if (s.l) h = `<span class="lien-cours">${h}</span>`;
+    return h;
+  }).join('');
+}
+
+const phrasesDuBloc = (b) => (b.segments ? phrasesAvecStyles(b.segments) : decouperPhrases(b.texte).map((t) => [{ t }]));
+
+// Classes et retrait communs aux paragraphes (puces, listes imbriquées, encadrés).
+function attributsPara(b, classe = 'para') {
+  const classes = [classe];
+  if (PUCE.test(b.texte)) classes.push('puce');
+  if (b.encadre) classes.push('encadre');
+  const retrait = b.niveau ? ` style="--retrait:${b.niveau}"` : '';
+  return `class="${classes.join(' ')}"${retrait}`;
+}
+
+const htmlTitre = (b, i) => `<h2 class="titre titre-${b.niveau || 2} phrase" data-p="${i}">${htmlMots(b.texte)}</h2>`;
+
+const htmlImage = (b, i) => `<figure class="figure" data-p="${i}">
+  <img src="${echapper(b.src)}" alt="${echapper(b.texte || '')}" loading="lazy" referrerpolicy="no-referrer">
+  ${b.texte ? `<figcaption>${echapper(b.texte)}</figcaption>` : ''}</figure>`;
+
+function htmlTableau(b, i) {
+  const lignes = b.lignes.map((l, k) => {
+    const cellule = k === 0 && b.entete ? 'th' : 'td';
+    return `<tr>${l.map((c) => `<${cellule}>${htmlMots(c)}</${cellule}>`).join('')}</tr>`;
+  }).join('');
+  return `<div class="tableau" data-p="${i}"><table>${lignes}</table></div>`;
+}
+
+// Blocs qui s'affichent pareil dans les deux onglets (titres, code, images, tableaux).
+function htmlBlocFixe(b, i) {
+  if (b.type === 'titre') return htmlTitre(b, i);
+  if (b.type === 'code') return htmlCode(b, i);
+  if (b.type === 'image') return htmlImage(b, i);
+  if (b.type === 'tableau') return htmlTableau(b, i);
+  return null;
+}
+
+const htmlPara = (b, i) => `<div ${attributsPara(b)} data-p="${i}">${phrasesDuBloc(b).map((ph) => `<span class="phrase">${htmlSegments(ph)}</span>`).join('')}</div>`;
+
 function rendreAdaptation() {
   const p = $('#panneau-adaptation');
-  p.innerHTML = doc.paragraphes.map((b, i) => {
-    if (b.type === 'titre') return `<h2 class="titre phrase" data-p="${i}">${htmlMots(b.texte)}</h2>`;
-    if (b.type === 'code') return htmlCode(b, i);
-    const phrases = decouperPhrases(b.texte).map((ph) => `<span class="phrase">${htmlMots(ph)}</span>`).join('');
-    const puce = PUCE.test(b.texte) ? ' puce' : '';
-    return `<div class="para${puce}" data-p="${i}">${phrases}</div>`;
-  }).join('') || '<p class="vide">Ce document ne contient pas de texte.</p>';
+  p.innerHTML = doc.paragraphes.map((b, i) => htmlBlocFixe(b, i) ?? htmlPara(b, i)).join('')
+    || '<p class="vide">Ce document ne contient pas de texte.</p>';
 }
 
 // ======================================================================
@@ -235,16 +279,14 @@ function rendreReformulation() {
   const deja = stockage.lireReformulations(doc.id);
   let numero = 0;
   p.innerHTML = doc.paragraphes.map((b, i) => {
-    if (b.type === 'titre') return `<h2 class="titre phrase" data-p="${i}">${htmlMots(b.texte)}</h2>`;
-    if (b.type === 'code') return htmlCode(b, i);
+    const fixe = htmlBlocFixe(b, i);
+    if (fixe) return fixe;
     // Les lignes courtes (puces, phrases brèves) restent telles quelles, sans appel à l'IA.
-    if (b.texte.length < 90) {
-      return `<div class="para${PUCE.test(b.texte) ? ' puce' : ''}" data-p="${i}">${htmlLignes([b.texte])}</div>`;
-    }
+    if (b.texte.length < 90) return htmlPara(b, i);
     numero += 1;
-    const corps = deja[i] ? htmlLignes(deja[i]) : '<div class="chargement" aria-label="Reformulation en cours"><span></span><span></span><span></span></div>';
+    const corps = deja[i] ? htmlLignes(avecPuce(b, deja[i])) : '<div class="chargement" aria-label="Reformulation en cours"><span></span><span></span><span></span></div>';
     const aFaire = !deja[i];
-    return `<section class="bloc-reform" data-p="${i}"${aFaire ? ' data-a-faire="1"' : ''}>
+    return `<section class="bloc-reform${b.encadre ? ' encadre' : ''}" data-p="${i}"${b.niveau ? ` style="--retrait:${b.niveau}"` : ''}${aFaire ? ' data-a-faire="1"' : ''}>
       <div class="bloc-tete"><span>Paragraphe ${numero}</span><button type="button" class="lien" data-action="original" data-p="${i}">${icone('arrow-back-up')}Voir l’original</button></div>
       <div class="bloc-corps">${corps}</div></section>`;
   }).join('');
@@ -268,6 +310,13 @@ const CHARGEMENT = '<div class="chargement" aria-label="Reformulation en cours">
 function mettreEnFile(bloc) {
   bloc.dataset.etat = 'file';
   fileReform.push(bloc);
+}
+
+// Élément de liste reformulé : on garde sa puce (ou son numéro) devant la première ligne.
+function avecPuce(b, lignes) {
+  const marque = b.texte.match(PUCE)?.[0];
+  if (!marque || !lignes.length || lignes[0].startsWith(marque.trim())) return lignes;
+  return [`${marque}${lignes[0]}`, ...lignes.slice(1)];
 }
 
 const htmlLignes = (lignes) => lignes.map((l) => `<span class="phrase">${htmlLigneReformulee(l)}</span>`).join('');
@@ -298,7 +347,7 @@ async function reformulerBloc(bloc) {
     if (!lignes.length) throw new Error('Réponse vide.');
     stockage.sauverReformulation(docId, i, lignes);
     if (doc?.id === docId) {
-      corps.innerHTML = htmlLignes(lignes);
+      corps.innerHTML = htmlLignes(avecPuce(para, lignes));
       bloc.removeAttribute('data-a-faire');
       delete bloc.dataset.etat;
     }
@@ -389,21 +438,54 @@ async function creerPdf(version) {
 }
 
 // Contenu du PDF, bloc par bloc, selon la version choisie.
-const segmentsReformules = (ligne) => ligne.split(/\*\*(.+?)\*\*/g).map((t, k) => ({ t, gras: k % 2 === 1 })).filter((x) => x.t);
-const phrasesSegments = (texte) => decouperPhrases(texte).map((ph) => [{ t: ph }]);
+const segmentsReformules = (ligne) => ligne.split(/\*\*(.+?)\*\*/g).map((t, k) => (k % 2 ? { t, g: 1 } : { t })).filter((x) => x.t);
 
-function blocsPdf(version) {
-  const reform = version === 'reformulation' ? stockage.lireReformulations(doc.id) : {};
-  return doc.paragraphes.map((b, i) => {
-    if (b.type === 'titre' || b.type === 'code') return { type: b.type, texte: b.texte };
-    const puce = PUCE.test(b.texte);
-    if (version === 'original') return { type: 'para', puce, lignes: [[{ t: b.texte }]] };
-    if (version === 'reformulation' && b.texte.length >= 90) {
-      if (reform[i]?.length) return { type: 'para', lignes: reform[i].map(segmentsReformules) };
-      return { type: 'para', note: 'Texte original (pas encore reformulé)', lignes: phrasesSegments(b.texte) };
+// Image du cours, convertie au format accepté par le PDF (PNG ou JPEG). null si inaccessible.
+async function imagePourPdf(src) {
+  try {
+    const r = await fetch(src, { credentials: 'omit' });
+    if (!r.ok) return null;
+    const blob = await r.blob();
+    if (/image\/png/i.test(blob.type) || /image\/jpe?g/i.test(blob.type)) {
+      const bmp = await createImageBitmap(blob).catch(() => null);
+      return { octets: new Uint8Array(await blob.arrayBuffer()), format: /png/i.test(blob.type) ? 'png' : 'jpg', largeur: bmp?.width };
     }
-    return { type: 'para', puce, lignes: phrasesSegments(b.texte) };
-  });
+    // Autres formats (WebP, GIF, SVG…) : redessinés en PNG.
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const echelle = Math.min(1, 1600 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round((img.naturalWidth || 600) * echelle));
+      canvas.height = Math.max(1, Math.round((img.naturalHeight || 400) * echelle));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const png = await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
+      return { octets: new Uint8Array(await png.arrayBuffer()), format: 'png', largeur: img.naturalWidth };
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch {
+    return null; // site qui n'autorise pas la copie de ses images
+  }
+}
+
+async function blocsPdf(version) {
+  const reform = version === 'reformulation' ? stockage.lireReformulations(doc.id) : {};
+  return Promise.all(doc.paragraphes.map(async (b, i) => {
+    if (b.type === 'titre') return { type: 'titre', texte: b.texte, niveau: b.niveau };
+    if (b.type === 'code') return { type: 'code', texte: b.texte };
+    if (b.type === 'tableau') return { type: 'tableau', lignes: b.lignes, entete: b.entete };
+    if (b.type === 'image') return { type: 'image', texte: b.texte, ...(await imagePourPdf(b.src)) };
+    const forme = { type: 'para', puce: PUCE.test(b.texte), niveau: b.niveau, encadre: b.encadre };
+    if (version === 'original') return { ...forme, lignes: [b.segments || [{ t: b.texte }]] };
+    if (version === 'reformulation' && b.texte.length >= 90) {
+      if (reform[i]?.length) return { ...forme, lignes: avecPuce(b, reform[i]).map(segmentsReformules) };
+      return { ...forme, note: 'Texte original (pas encore reformulé)', lignes: phrasesDuBloc(b) };
+    }
+    return { ...forme, lignes: phrasesDuBloc(b) };
+  }));
 }
 
 // pdf-lib et fontkit ne sont chargés qu'au premier PDF demandé.
@@ -436,8 +518,8 @@ async function telechargerPdf(version) {
     lettres: reglages.lettres,
     syllabes: reglages.syllabes,
   };
-  const premier = doc.paragraphes[0];
-  const titreDejaLa = premier?.type === 'titre' && premier.texte.trim() === doc.titre.trim();
+  // Le titre du cours est déjà dans le texte (en haut) : pas besoin de le répéter en en-tête.
+  const titreDejaLa = doc.paragraphes.slice(0, 4).some((p) => p.type === 'titre' && p.texte.trim() === doc.titre.trim());
   const nomVersion = { original: 'Texte original', reformulation: 'Version reformulée' }[version] || 'Version aérée';
   const octets = await creerPdf({
     PDFLib: window.PDFLib,
@@ -449,7 +531,7 @@ async function telechargerPdf(version) {
       if (!r.ok) throw new Error(`Police introuvable : ${nom}`);
       return new Uint8Array(await r.arrayBuffer());
     },
-  }, { titre: titreDejaLa ? '' : doc.titre, sousTitre: `${nomVersion} · Déclic`, blocs: blocsPdf(version), style });
+  }, { titre: titreDejaLa ? '' : doc.titre, sousTitre: `${nomVersion} · Déclic`, blocs: await blocsPdf(version), style });
   const url = URL.createObjectURL(new Blob([octets], { type: 'application/pdf' }));
   const a = document.createElement('a');
   a.href = url;
@@ -1035,6 +1117,10 @@ function initEvenements() {
 
   // Clics dans le texte
   for (const panneau of [$('#panneau-adaptation'), $('#panneau-reformulation')]) {
+    // Image du cours impossible à afficher (lien expiré, accès réservé) : on garde sa description.
+    panneau.addEventListener('error', (e) => {
+      if (e.target.tagName === 'IMG') e.target.closest('.figure')?.classList.add('image-absente');
+    }, true);
     panneau.addEventListener('click', async (e) => {
       const action = e.target.closest('[data-action]');
       if (action) {

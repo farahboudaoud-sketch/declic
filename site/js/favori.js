@@ -1,51 +1,68 @@
-// Bouton « Envoyer vers Déclic » (favori à glisser dans la barre du navigateur).
-// Il s'exécute sur la page du cours, là où l'élève est connecté : il lit le texte affiché
-// et ouvre Déclic avec ce texte dans l'adresse (après le #, donc jamais envoyé à un serveur).
-
-/* Cette fonction est convertie en texte : elle ne doit utiliser que ses propres variables. */
-function envoyerVersDeclic(adresseDeclic) {
-  const SELECTEUR = 'h1,h2,h3,h4,p,li,blockquote,pre,dd,figcaption';
-  const EXCLUS = 'nav,header,footer,aside,button,form,[aria-hidden="true"],[role="navigation"]';
-  const propre = (t) => String(t || '').replace(/\s+/g, ' ').trim();
-  const selection = String(window.getSelection ? window.getSelection() : '').trim();
-  const racine = document.querySelector('main, article, [role="main"]') || document.body;
-  const blocs = [];
-  let texte = '';
-  if (selection.length > 40) {
-    texte = selection;
-  } else {
-    racine.querySelectorAll(SELECTEUR).forEach((el) => {
-      if (el.closest(EXCLUS)) return;
-      const parent = el.parentElement && el.parentElement.closest(SELECTEUR);
-      if (parent && racine.contains(parent)) return;
-      const code = el.tagName === 'PRE';
-      const t = code ? String(el.innerText || '').replace(/\s+$/, '') : propre(el.innerText);
-      if (t.trim().length < 2) return;
-      const type = /^H\d$/.test(el.tagName) ? 'titre' : code ? 'code' : 'para';
-      blocs.push({ type, texte: el.tagName === 'LI' ? `• ${t}` : t });
-    });
-    texte = racine.innerText || '';
-  }
-  const longueur = blocs.reduce((s, b) => s + b.texte.length, 0);
-  if (longueur < 40 && propre(texte).length < 40) {
-    alert('Déclic ne trouve pas de texte sur cette page. Sélectionne le texte du cours, puis reclique sur le favori.');
-    return;
-  }
-  const donnees = { type: 'declic-texte', titre: document.title, blocs: longueur >= 200 ? blocs : [], texte: longueur >= 200 ? '' : texte };
-  const adresse = `${adresseDeclic}#recevoir=${encodeURIComponent(JSON.stringify(donnees))}`;
-  if (adresse.length > 1800000) {
-    alert('Cette page est trop longue. Sélectionne une partie du texte, puis reclique sur le favori.');
-    return;
-  }
-  const fenetre = window.open(adresse, '_blank');
-  if (!fenetre) alert('Ton navigateur a bloqué l’ouverture de Déclic : autorise les fenêtres pop-up pour ce site.');
-}
+// Bouton « Envoyer vers Déclic » (favori à glisser dans la barre du navigateur, ou extension).
+// Il s'exécute sur la page du cours, là où l'élève est connecté : il lit le cours affiché
+// (avec sa mise en forme) et ouvre Déclic avec ce contenu dans l'adresse
+// (après le #, donc jamais envoyé à un serveur).
+import { extraireCours } from './extraction.js';
 
 export function lienFavori(adresseDeclic) {
-  return `javascript:${encodeURIComponent(`(${envoyerVersDeclic.toString()})(${JSON.stringify(adresseDeclic)})`)}`;
+  const code = `(function(a){var r=(${extraireCours.toString()})();`
+    + 'if(r.erreur){alert(r.erreur);return;}'
+    + "var f=window.open(a+'#recevoir='+encodeURIComponent(JSON.stringify(r.donnees)),'_blank');"
+    + "if(!f)alert('Ton navigateur a bloqué l’ouverture de Déclic : autorise les fenêtres pop-up pour ce site.');"
+    + `})(${JSON.stringify(adresseDeclic)})`;
+  return `javascript:${encodeURIComponent(code)}`;
 }
 
-// Lit le texte reçu dans l'adresse (#recevoir=…). Renvoie null si rien d'exploitable.
+const TYPES = ['titre', 'para', 'code', 'image', 'tableau'];
+const texteSur = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+const entier = (v, min, max) => (Number.isInteger(v) ? Math.min(max, Math.max(min, v)) : undefined);
+
+function nettoyerSegments(segments) {
+  if (!Array.isArray(segments)) return undefined;
+  const res = segments
+    .filter((s) => s && typeof s.t === 'string' && s.t)
+    .slice(0, 400)
+    .map((s) => {
+      const r = { t: s.t.slice(0, 20000) };
+      for (const k of ['g', 'i', 'c', 'l']) if (s[k]) r[k] = 1;
+      return r;
+    });
+  return res.length ? res : undefined;
+}
+
+function nettoyerBloc(b) {
+  if (!b || typeof b !== 'object') return null;
+  const type = TYPES.includes(b.type) ? b.type : 'para';
+  if (type === 'image') {
+    const src = texteSur(b.src, 300000);
+    if (!/^https?:\/\//.test(src) && !/^data:image\/(png|jpe?g|gif|webp);base64,/.test(src)) return null;
+    return { type, src, texte: texteSur(b.texte, 500) };
+  }
+  if (type === 'tableau') {
+    if (!Array.isArray(b.lignes)) return null;
+    const lignes = b.lignes.filter(Array.isArray).slice(0, 200)
+      .map((l) => l.slice(0, 20).map((c) => texteSur(c, 2000)));
+    if (!lignes.length) return null;
+    return { type, lignes, entete: b.entete === true, texte: lignes.map((l) => l.join(' – ')).join('\n') };
+  }
+  const segments = type === 'code' ? undefined : nettoyerSegments(b.segments);
+  const texte = typeof b.texte === 'string' ? b.texte.slice(0, 20000) : (segments || []).map((s) => s.t).join('').trim();
+  if (typeof texte !== 'string' || !texte) return null;
+  const bloc = { type, texte };
+  if (type === 'titre') {
+    const n = entier(b.niveau, 1, 4);
+    if (n) bloc.niveau = n;
+  }
+  if (type === 'para') {
+    if (segments) bloc.segments = segments;
+    const n = entier(b.niveau, 0, 4);
+    if (n) bloc.niveau = n;
+    if (b.encadre) bloc.encadre = true;
+  }
+  return bloc;
+}
+
+// Lit le contenu reçu dans l'adresse (#recevoir=…). Renvoie null si rien d'exploitable.
 export function lireTexteRecu(fragment) {
   if (!fragment.startsWith('#recevoir=')) return null;
   let d;
@@ -55,12 +72,7 @@ export function lireTexteRecu(fragment) {
     return null;
   }
   if (!d || d.type !== 'declic-texte') return null;
-  const blocs = Array.isArray(d.blocs)
-    ? d.blocs
-      .filter((b) => b && typeof b.texte === 'string')
-      .slice(0, 3000)
-      .map((b) => ({ type: ['titre', 'code'].includes(b.type) ? b.type : 'para', texte: b.texte.slice(0, 20000) }))
-    : [];
+  const blocs = Array.isArray(d.blocs) ? d.blocs.slice(0, 3000).map(nettoyerBloc).filter(Boolean) : [];
   return {
     titre: typeof d.titre === 'string' ? d.titre.slice(0, 200) : '',
     blocs,

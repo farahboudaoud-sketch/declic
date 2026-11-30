@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decouperPhrases, decouperMots, paragraphesDepuisTexte, paragraphesDepuisPages, empreinte } from '../site/js/texte.js';
+import { decouperPhrases, decouperMots, phrasesAvecStyles, paragraphesDepuisTexte, paragraphesDepuisPages, empreinte } from '../site/js/texte.js';
 
 test('découpe en phrases simples', () => {
   assert.deepEqual(
@@ -86,4 +86,14 @@ test('PDF : morceaux sur la même ligne regroupés avec espaces', () => {
 test('empreinte stable', () => {
   assert.equal(empreinte('abc'), empreinte('abc'));
   assert.notEqual(empreinte('abc'), empreinte('abd'));
+});
+
+test('phrases mises en forme : le gras et les liens restent à leur place', () => {
+  const r = phrasesAvecStyles([
+    { t: 'Tu es Product Builder chez ' }, { t: 'Qonto', g: 1 }, { t: '.  Lis ' }, { t: 'le cas', l: 1, g: 1 }, { t: ' en entier. ' },
+  ]);
+  assert.deepEqual(r, [
+    [{ t: 'Tu es Product Builder chez ' }, { t: 'Qonto', g: 1 }, { t: '.' }],
+    [{ t: 'Lis ' }, { t: 'le cas', g: 1, l: 1 }, { t: ' en entier.' }],
+  ]);
 });

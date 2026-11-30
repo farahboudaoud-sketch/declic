@@ -45,6 +45,42 @@ export function decouperPhrases(texte) {
   return phrases;
 }
 
+// Paragraphe mis en forme (segments { t, g, i, c, l }) découpé en phrases,
+// chaque phrase gardant ses morceaux en gras, italique, code ou lien.
+export function phrasesAvecStyles(segments) {
+  const cars = [];
+  for (const seg of segments || []) {
+    for (const ch of String(seg.t || '')) {
+      const espace = /\s/.test(ch);
+      if (espace && (!cars.length || cars[cars.length - 1].ch === ' ')) continue;
+      cars.push({ ch: espace ? ' ' : ch, seg });
+    }
+  }
+  while (cars.length && cars[cars.length - 1].ch === ' ') cars.pop();
+  const texte = cars.map((c) => c.ch).join('');
+  const res = [];
+  let curseur = 0;
+  for (const phrase of decouperPhrases(texte)) {
+    const debut = texte.indexOf(phrase, curseur);
+    if (debut < 0) continue;
+    const fin = debut + phrase.length;
+    curseur = fin;
+    const morceaux = [];
+    for (let k = debut; k < fin; k++) {
+      const { ch, seg } = cars[k];
+      const d = morceaux[morceaux.length - 1];
+      if (d && d.seg === seg) d.t += ch;
+      else morceaux.push({ t: ch, seg });
+    }
+    res.push(morceaux.map(({ t, seg }) => {
+      const r = { t };
+      for (const cle of ['g', 'i', 'c', 'l']) if (seg[cle]) r[cle] = 1;
+      return r;
+    }));
+  }
+  return res;
+}
+
 const ELISION = /^(l|d|j|m|n|s|t|c|qu|jusqu|lorsqu|puisqu|quoiqu|presqu)['’]/iu;
 
 // Découpe une phrase en jetons : mots (cliquables) et le reste (ponctuation, espaces, nombres).
