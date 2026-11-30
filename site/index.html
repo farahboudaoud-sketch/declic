@@ -56,14 +56,12 @@
       <section class="favori-bloc" aria-labelledby="titre-favori">
         <h2 id="titre-favori">Un cours sur un site où tu es connecté ?</h2>
         <p>Glisse ce bouton dans ta barre de favoris :</p>
-        <a class="favori" id="lien-favori" href="#" draggable="true">
-          <svg class="ico" aria-hidden="true"><use href="img/icones.svg#bulb"></use></svg>Envoyer vers Déclic
-        </a>
+        <a class="favori" id="lien-favori" href="#" draggable="true">💡 Envoyer vers Déclic</a>
         <ol>
           <li>Ouvre ton cours comme d'habitude, en étant connecté.</li>
           <li>Clique sur le favori « Envoyer vers Déclic » : le cours s'ouvre ici, aéré.</li>
         </ol>
-        <p class="astuce">Tu ne vois pas la barre de favoris ? Ctrl + Maj + B (Cmd + Maj + B sur Mac). Pour n'envoyer qu'une partie du cours, sélectionne-la avant de cliquer. Fonctionne sur ordinateur.</p>
+        <p class="astuce">Tu avais déjà le favori sans l'ampoule ? Supprime-le et glisse celui-ci à la place. Tu ne vois pas la barre de favoris ? Ctrl + Maj + B (Cmd + Maj + B sur Mac). Pour n'envoyer qu'une partie du cours, sélectionne-la avant de cliquer. Fonctionne sur ordinateur.</p>
       </section>
 
       <p id="message-accueil" class="message" role="status" aria-live="polite"></p>
@@ -150,6 +148,10 @@
           <label class="volet-label" for="r-vitesse">Vitesse</label>
           <input type="range" id="r-vitesse" class="volet-ctrl" min="0.6" max="1.4" step="0.1">
         </div>
+        <button type="button" class="volet-ligne volet-action" id="btn-pdf">
+          <svg class="ico" aria-hidden="true"><use href="img/icones.svg#file-download"></use></svg>
+          <span class="volet-label">Télécharger en PDF</span>
+        </button>
         <button type="button" class="volet-ligne volet-epingle" id="btn-epingle" aria-pressed="false">
           <svg class="ico" aria-hidden="true"><use href="img/icones.svg#pin"></use></svg>
           <span class="volet-label" id="lbl-epingle">Garder ouvert</span>
@@ -171,12 +173,32 @@
         </button>
       </div>
 
+      <header class="entete-impression" id="entete-impression" aria-hidden="true"></header>
       <div class="feuille" id="panneau-adaptation" role="tabpanel" aria-labelledby="onglet-adaptation"></div>
       <div class="feuille" id="panneau-reformulation" role="tabpanel" aria-labelledby="onglet-reformulation" hidden></div>
     </section>
   </main>
 
   <div class="bulle" id="bulle" role="dialog" aria-label="Aide sur un mot" hidden></div>
+
+  <dialog id="dialogue-pdf" class="dialogue">
+    <form method="dialog" id="form-pdf">
+      <h2>Télécharger en PDF</h2>
+      <p>Le PDF garde tes réglages : police, taille, espacements et syllabes en couleur.</p>
+      <fieldset class="choix-version">
+        <legend>Quelle version ?</legend>
+        <label><input type="radio" name="version-pdf" value="adaptation" checked> Le texte aéré (Adaptation)</label>
+        <label><input type="radio" name="version-pdf" value="reformulation" id="pdf-reformulation"> Le texte reformulé (Reformulation)</label>
+        <p class="astuce" id="pdf-reformulation-aide" hidden></p>
+      </fieldset>
+      <p class="astuce">Dans la fenêtre qui s'ouvre, choisis <strong>« Enregistrer au format PDF »</strong> comme imprimante.</p>
+      <p class="message" id="pdf-etat" role="status" aria-live="polite"></p>
+      <div class="dialogue-actions">
+        <button type="button" class="btn" id="btn-pdf-annuler">Annuler</button>
+        <button type="submit" class="btn btn-principal" id="btn-pdf-creer">Créer le PDF</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="dialogue-code" class="dialogue">
     <form method="dialog" id="form-code">

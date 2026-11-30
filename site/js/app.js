@@ -3,6 +3,7 @@ import { syllabes } from './syllabes.js';
 import * as stockage from './stockage.js';
 import * as ia from './ia.js';
 import { lienFavori, lireTexteRecu } from './favori.js';
+import { titreFichierPdf } from './impression.js';
 
 const $ = (s, racine = document) => racine.querySelector(s);
 const $$ = (s, racine = document) => [...racine.querySelectorAll(s)];
@@ -255,11 +256,18 @@ function rendreReformulation() {
     for (const e of entrees) {
       if (!e.isIntersecting) continue;
       observateur.unobserve(e.target);
-      fileReform.push(e.target);
+      mettreEnFile(e.target);
     }
     traiterFile();
   }, { rootMargin: '800px 0px' });
   $$('[data-a-faire]', p).forEach((el) => observateur.observe(el));
+}
+
+const CHARGEMENT = '<div class="chargement" aria-label="Reformulation en cours"><span></span><span></span><span></span></div>';
+
+function mettreEnFile(bloc) {
+  bloc.dataset.etat = 'file';
+  fileReform.push(bloc);
 }
 
 const htmlLignes = (lignes) => lignes.map((l) => `<span class="phrase">${htmlLigneReformulee(l)}</span>`).join('');
@@ -283,6 +291,7 @@ async function reformulerBloc(bloc) {
   let titre = '';
   for (let k = i - 1; k >= 0; k--) if (doc.paragraphes[k].type === 'titre') { titre = doc.paragraphes[k].texte; break; }
   const corps = $('.bloc-corps', bloc);
+  bloc.dataset.etat = 'en-cours';
   try {
     const res = await ia.reformulerParagraphe(para.texte, titre);
     const lignes = (res.lignes || []).filter(Boolean);
@@ -291,6 +300,8 @@ async function reformulerBloc(bloc) {
     if (doc?.id === docId) {
       corps.innerHTML = htmlLignes(lignes);
       bloc.removeAttribute('data-a-faire');
+      delete bloc.dataset.etat;
+      $('.original-impression', bloc)?.remove();
     }
   } catch (e) {
     if (e instanceof ia.ErreurCode) {
@@ -299,8 +310,117 @@ async function reformulerBloc(bloc) {
       if (ongletActif === 'reformulation') rendreReformulation();
       return;
     }
+    bloc.dataset.etat = 'erreur';
     corps.innerHTML = `<div class="erreur-bloc">${icone('alert-circle')}<span>${echapper(e.message)}</span><button type="button" class="lien" data-action="reessayer">Réessayer</button></div>`;
   }
+}
+
+// ======================================================================
+// Télécharger en PDF (via la fenêtre d'impression du navigateur)
+// ======================================================================
+
+let pdfEnCours = false;
+const reformulationPossible = () => ia.iaDisponible() && !!stockage.code();
+
+function ouvrirDialoguePdf() {
+  if (!doc) return;
+  fermerBulle();
+  arreterLecture();
+  const possible = reformulationPossible();
+  $('#pdf-reformulation').disabled = !possible;
+  const aide = $('#pdf-reformulation-aide');
+  aide.hidden = possible;
+  aide.textContent = ia.iaDisponible() ? 'Entre d’abord le code d’accès donné par ton prof.' : 'La reformulation n’est pas encore disponible.';
+  $(`input[name="version-pdf"][value="${possible ? ongletActif : 'adaptation'}"]`).checked = true;
+  etatPdf('');
+  $('#btn-pdf-creer').disabled = false;
+  $('#dialogue-pdf').showModal();
+}
+
+function etatPdf(texte, erreur = false) {
+  const m = $('#pdf-etat');
+  m.textContent = texte;
+  m.classList.toggle('erreur', erreur);
+}
+
+// Reformule tous les paragraphes qui ne l'ont pas encore été, puis attend la fin.
+async function reformulerTout(progres) {
+  const p = $('#panneau-reformulation');
+  const docId = doc.id;
+  const total = $$('.bloc-reform', p).length;
+  for (const b of $$('[data-a-faire]', p)) {
+    if (b.dataset.etat === 'file' || b.dataset.etat === 'en-cours') continue;
+    observateur?.unobserve(b);
+    $('.bloc-corps', b).innerHTML = CHARGEMENT;
+    mettreEnFile(b);
+  }
+  traiterFile();
+  await new Promise((fini) => {
+    const verifier = () => {
+      if (!pdfEnCours || doc?.id !== docId || p.dataset.doc !== docId) return fini();
+      const restants = $$('[data-a-faire]', p);
+      progres(total - restants.length, total);
+      if (restants.every((b) => b.dataset.etat === 'erreur')) fini();
+      else setTimeout(verifier, 400);
+    };
+    verifier();
+  });
+  return p.dataset.doc === docId;
+}
+
+async function creerPdf(version) {
+  pdfEnCours = true;
+  $('#btn-pdf-creer').disabled = true;
+  choisirOnglet(version);
+  if (version === 'reformulation') {
+    etatPdf('Reformulation du texte…');
+    const ok = await reformulerTout((fait, total) => etatPdf(`Reformulation du texte… ${fait} paragraphe${fait > 1 ? 's' : ''} sur ${total}`));
+    if (!pdfEnCours) return;
+    if (!ok) {
+      etatPdf('Le code d’accès n’est plus valide : entre-le à nouveau dans l’onglet Reformulation.', true);
+      pdfEnCours = false;
+      return;
+    }
+    // Paragraphes que l'IA n'a pas pu reformuler (quota du jour…) : le PDF garde le texte original.
+    for (const b of $$('#panneau-reformulation [data-a-faire]')) {
+      if ($('.original-impression', b)) continue;
+      const para = doc.paragraphes[Number(b.dataset.p)];
+      const phrases = decouperPhrases(para.texte).map((ph) => `<span class="phrase">${htmlMots(ph)}</span>`).join('');
+      b.insertAdjacentHTML('beforeend', `<div class="original-impression"><span class="note">Texte original (pas encore reformulé)</span>${phrases}</div>`);
+    }
+  }
+  pdfEnCours = false;
+  $('#dialogue-pdf').close();
+  imprimer(version);
+}
+
+function imprimer(version) {
+  const premier = doc.paragraphes[0];
+  const titreDejaLa = premier?.type === 'titre' && premier.texte.trim() === doc.titre.trim();
+  $('#entete-impression').innerHTML = `${titreDejaLa ? '' : `<h1>${echapper(doc.titre)}</h1>`}<p>${version === 'reformulation' ? 'Version reformulée' : 'Version aérée'} · Déclic</p>`;
+  $$('.phrase.active, .phrase.lue').forEach((el) => el.classList.remove('active', 'lue'));
+  const titre = document.title;
+  document.title = titreFichierPdf(doc.titre, version);
+  window.addEventListener('afterprint', () => { document.title = titre; }, { once: true });
+  // On attend les polices de lecture, sinon le PDF pourrait sortir en police par défaut.
+  (document.fonts?.ready || Promise.resolve()).then(() => window.print());
+}
+
+function initPdf() {
+  $('#btn-pdf').addEventListener('click', ouvrirDialoguePdf);
+  $('#form-pdf').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const version = $('input[name="version-pdf"]:checked').value;
+    creerPdf(version).catch((err) => {
+      console.error(err);
+      pdfEnCours = false;
+      $('#btn-pdf-creer').disabled = false;
+      etatPdf('Le PDF n’a pas pu être préparé. Réessaie.', true);
+    });
+  });
+  const annuler = () => { pdfEnCours = false; };
+  $('#btn-pdf-annuler').addEventListener('click', () => { annuler(); $('#dialogue-pdf').close(); });
+  $('#dialogue-pdf').addEventListener('cancel', annuler);
 }
 
 function voirOriginal(i) {
@@ -869,8 +989,8 @@ function initEvenements() {
           if (await demanderCode()) { panneau.dataset.doc = ''; rendreReformulation(); }
         } else if (action.dataset.action === 'reessayer') {
           const bloc = action.closest('.bloc-reform');
-          $('.bloc-corps', bloc).innerHTML = '<div class="chargement"><span></span><span></span><span></span></div>';
-          fileReform.push(bloc);
+          $('.bloc-corps', bloc).innerHTML = CHARGEMENT;
+          mettreEnFile(bloc);
           traiterFile();
         }
         return;
@@ -923,6 +1043,7 @@ function initEvenements() {
 
 initReglages();
 initVolet();
+initPdf();
 initEvenements();
 synthese?.addEventListener?.('voiceschanged', () => {});
 const recu = lireTexteRecu(location.hash);

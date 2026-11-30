@@ -243,6 +243,8 @@ body[data-fond="sombre"] .erreur-bloc { color: #F09595; }
 .volet-ctrl { width: 100%; }
 .volet input[type="range"] { accent-color: var(--ambre-100); }
 .volet select { background: var(--bleu-900); color: #fff; border: 1px solid var(--bleu-600); border-radius: 8px; padding: 5px 8px; }
+.volet-action { cursor: pointer; margin-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.12); padding-top: 13px; }
+.volet-action:hover { background: rgba(255, 255, 255, 0.08); }
 .volet-epingle { cursor: pointer; color: var(--ambre-100); margin-top: 4px; }
 .volet-epingle:hover { background: rgba(255, 255, 255, 0.08); }
 .volet-epingle[aria-pressed="true"] .volet-label { font-weight: 700; }
@@ -366,6 +368,15 @@ body[data-fond="sombre"] .bulle-attente span { background: #2F3C4D; }
 .dialogue p { margin: 0 0 12px; }
 .dialogue .erreur { color: var(--rouge); min-height: 1.4em; margin: 8px 0; }
 .dialogue-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.dialogue .astuce { font-size: 15px; color: var(--bleu-600); }
+.dialogue .message { text-align: left; margin: 0 0 10px; min-height: 0; }
+.choix-version { border: 0; padding: 0; margin: 4px 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.choix-version legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
+.choix-version label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.choix-version input { width: 18px; height: 18px; accent-color: var(--bleu-800); }
+.choix-version label:has(input:disabled) { opacity: 0.5; cursor: default; }
+.choix-version .astuce { margin: 0 0 0 26px; }
+.entete-impression, .original-impression { display: none; }
 
 /* ---------- Petits écrans ---------- */
 @media (max-width: 640px) {
@@ -386,4 +397,33 @@ body[data-fond="sombre"] .bulle-attente span { background: #2F3C4D; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- PDF (impression) ----------
+   « Télécharger en PDF » passe par la fenêtre d'impression du navigateur :
+   le texte garde la police, la taille, les espacements et les syllabes en couleur,
+   sur fond blanc (lisible à l'écran comme sur papier). */
+@media print {
+  @page { margin: 16mm 15mm; }
+  html, body, body.en-lecture { background: #fff !important; }
+  body[data-fond] {
+    --feuille: #fff; --texte: #1C2733; --texte-doux: #5C6670; --titre: var(--bleu-800); --syl-b: #B4400F;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .entete, .volet, .lecteur, .bulle, dialog, #vue-accueil, .chargement, .erreur-bloc, .bloc-tete, .feuille[hidden] { display: none !important; }
+  .lecture { padding: 0; }
+  .feuille { max-width: none; margin: 0; padding: 0; border-radius: 0; background: none; }
+  .phrase, .mot, .mot.actif { background: none !important; color: inherit; }
+  .mot.actif .syl { color: unset !important; }
+  .titre { break-after: avoid; page-break-after: avoid; }
+  .phrase, .code { break-inside: avoid; page-break-inside: avoid; }
+  .code { white-space: pre-wrap; overflow: visible; }
+  .entete-impression {
+    display: block; font-family: var(--ui); color: var(--bleu-900);
+    border-bottom: 2px solid var(--ambre-200); padding-bottom: 8px; margin-bottom: 18px;
+  }
+  .entete-impression h1 { font-size: 22pt; line-height: 1.3; margin: 0 0 2px; }
+  .entete-impression p { font-size: 11pt; margin: 0; color: var(--bleu-600); }
+  .original-impression { display: block; }
+  .original-impression .note { display: block; font-family: var(--ui); font-size: 10pt; color: var(--texte-doux); }
 }
