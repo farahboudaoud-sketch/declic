@@ -12,7 +12,11 @@ export function extraireCours() {
   const BLOCS = 'h1,h2,h3,h4,h5,h6,p,li,ul,ol,pre,table,blockquote,dd,dt,figcaption,figure,div,section,article,main,img,hr';
   const ENCADRE = /callout|admonition|alert|notice|tip|warning|hint|info-box|note/i;
   const propre = (t) => String(t || '').replace(/\s+/g, ' ');
-  const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  const visible = (el) => {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'contents') return true; // enveloppe invisible, mais son contenu s'affiche
+    return el.getClientRects().length > 0 && cs.visibility !== 'hidden';
+  };
   const exclu = (el) => el.matches(EXCLUS) || !visible(el);
   const blocs = [];
   const ajouter = (b) => {
@@ -149,6 +153,11 @@ export function extraireCours() {
   }
   parcourir(racine);
   const longueur = blocs.reduce((s, b) => s + (b.texte || '').length, 0);
+  const affiche = propre(racine.innerText).trim();
+  if (longueur < affiche.length * 0.4 && affiche.length > 200) {
+    // La page est construite d'une façon que Déclic ne reconnaît pas : on garde au moins tout le texte.
+    return { donnees: { type: 'declic-texte', titre: document.title, blocs: [], texte: String(racine.innerText || '') } };
+  }
   if (longueur < 40) {
     return { erreur: 'Déclic ne trouve pas de texte sur cette page. Sélectionne le texte du cours, puis réessaie.' };
   }
