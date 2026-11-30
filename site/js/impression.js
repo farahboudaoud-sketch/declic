@@ -5,5 +5,6 @@ const INTERDITS = /[\\/:*?"<>|\u0000-\u001f]+/g;
 
 export function titreFichierPdf(titre, version) {
   const propre = String(titre || '').replace(INTERDITS, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) || 'Cours';
-  return `${propre} - ${version === 'reformulation' ? 'reformulé' : 'aéré'} (Déclic)`;
+  const suffixe = { original: 'original', reformulation: 'reformulé' }[version] || 'aéré';
+  return `${propre} - ${suffixe} (Déclic)`;
 }

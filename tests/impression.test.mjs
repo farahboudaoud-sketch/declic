@@ -5,6 +5,7 @@ import { titreFichierPdf } from '../site/js/impression.js';
 test('nom du PDF selon la version', () => {
   assert.equal(titreFichierPdf('La photosynthèse', 'adaptation'), 'La photosynthèse - aéré (Déclic)');
   assert.equal(titreFichierPdf('La photosynthèse', 'reformulation'), 'La photosynthèse - reformulé (Déclic)');
+  assert.equal(titreFichierPdf('La photosynthèse', 'original'), 'La photosynthèse - original (Déclic)');
 });
 
 test('nom du PDF sans caractères interdits dans un nom de fichier', () => {

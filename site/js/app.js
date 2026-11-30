@@ -371,7 +371,7 @@ async function reformulerTout(progres) {
 async function creerPdf(version) {
   pdfEnCours = true;
   $('#btn-pdf-creer').disabled = true;
-  choisirOnglet(version);
+  if (version !== 'original') choisirOnglet(version);
   if (version === 'reformulation') {
     etatPdf('Reformulation du texte…');
     const ok = await reformulerTout((fait, total) => etatPdf(`Reformulation du texte… ${fait} paragraphe${fait > 1 ? 's' : ''} sur ${total}`));
@@ -397,11 +397,23 @@ async function creerPdf(version) {
 function imprimer(version) {
   const premier = doc.paragraphes[0];
   const titreDejaLa = premier?.type === 'titre' && premier.texte.trim() === doc.titre.trim();
-  $('#entete-impression').innerHTML = `${titreDejaLa ? '' : `<h1>${echapper(doc.titre)}</h1>`}<p>${version === 'reformulation' ? 'Version reformulée' : 'Version aérée'} · Déclic</p>`;
+  const nomVersion = { original: 'Texte original', reformulation: 'Version reformulée' }[version] || 'Version aérée';
+  $('#entete-impression').innerHTML = `${titreDejaLa ? '' : `<h1>${echapper(doc.titre)}</h1>`}<p>${nomVersion} · Déclic</p>`;
+  document.body.classList.toggle('impression-original', version === 'original');
+  if (version === 'original') {
+    $('#panneau-original').innerHTML = doc.paragraphes.map((b) => {
+      if (b.type === 'titre') return `<h2>${echapper(b.texte)}</h2>`;
+      if (b.type === 'code') return `<pre>${echapper(b.texte)}</pre>`;
+      return `<p>${echapper(b.texte)}</p>`;
+    }).join('');
+  }
   $$('.phrase.active, .phrase.lue').forEach((el) => el.classList.remove('active', 'lue'));
   const titre = document.title;
   document.title = titreFichierPdf(doc.titre, version);
-  window.addEventListener('afterprint', () => { document.title = titre; }, { once: true });
+  window.addEventListener('afterprint', () => {
+    document.title = titre;
+    document.body.classList.remove('impression-original');
+  }, { once: true });
   // On attend les polices de lecture, sinon le PDF pourrait sortir en police par défaut.
   (document.fonts?.ready || Promise.resolve()).then(() => window.print());
 }

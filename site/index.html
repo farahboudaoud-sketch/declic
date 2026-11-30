@@ -176,6 +176,7 @@
       <header class="entete-impression" id="entete-impression" aria-hidden="true"></header>
       <div class="feuille" id="panneau-adaptation" role="tabpanel" aria-labelledby="onglet-adaptation"></div>
       <div class="feuille" id="panneau-reformulation" role="tabpanel" aria-labelledby="onglet-reformulation" hidden></div>
+      <div class="feuille-originale" id="panneau-original" aria-hidden="true" hidden></div>
     </section>
   </main>
 
@@ -184,9 +185,10 @@
   <dialog id="dialogue-pdf" class="dialogue">
     <form method="dialog" id="form-pdf">
       <h2>Télécharger en PDF</h2>
-      <p>Le PDF garde tes réglages : police, taille, espacements et syllabes en couleur.</p>
+      <p>Les versions aérée et reformulée gardent tes réglages : police, taille, espacements et syllabes en couleur.</p>
       <fieldset class="choix-version">
         <legend>Quelle version ?</legend>
+        <label><input type="radio" name="version-pdf" value="original"> Le texte original, sans adaptation</label>
         <label><input type="radio" name="version-pdf" value="adaptation" checked> Le texte aéré (Adaptation)</label>
         <label><input type="radio" name="version-pdf" value="reformulation" id="pdf-reformulation"> Le texte reformulé (Reformulation)</label>
         <p class="astuce" id="pdf-reformulation-aide" hidden></p>
